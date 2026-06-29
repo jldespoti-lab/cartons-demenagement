@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mes Cartons — Déménagement</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F7F5F0; --surface: #FFFFFF; --border: #E2DDD6;
+    --text: #1C1A17; --muted: #8A8178; --accent: #3D6B8E;
+    --accent-light: #EBF2F7; --danger: #C0392B;
+  }
+  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 20px 16px 60px; }
+
+  header { max-width: 900px; margin: 0 auto 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+  .status { font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 100px; background: #e8f6f1; color: #2E8B6B; }
+  .status.saving { background: #fbf3ea; color: #C0762B; }
+  .status.error { background: #fceaeb; color: #B0404A; }
+
+  .main { max-width: 900px; margin: 0 auto; display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; }
+
+  .sidebar { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; position: sticky; top: 16px; }
+  .sidebar-head { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .sidebar-label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .btn-new { background: var(--accent); color: #fff; border: none; border-radius: 7px; padding: 6px 12px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; }
+
+  .box-list { padding: 8px; }
+  .box-item { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; margin-bottom: 2px; transition: background .1s; }
+  .box-item:hover { background: var(--bg); }
+  .box-item.active { background: var(--accent-light); color: var(--accent); font-weight: 600; }
+  .box-num { font-family: monospace; font-size: 11px; font-weight: 700; background: var(--border); border-radius: 5px; padding: 2px 6px; min-width: 28px; text-align: center; flex-shrink: 0; }
+  .box-item.active .box-num { background: var(--accent); color: #fff; }
+  .box-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .box-count { font-size: 12px; color: var(--muted); }
+  .del-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 5px; border-radius: 4px; opacity: 0; transition: opacity .1s; }
+  .box-item:hover .del-btn { opacity: 1; }
+  .del-btn:hover { color: var(--danger); }
+
+  .content { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .content-top { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+  .content-top h2 { font-size: 17px; font-weight: 600; flex: 1; }
+  .edit-title { font-size: 17px; font-weight: 600; border: 1px solid var(--accent); border-radius: 6px; padding: 3px 8px; font-family: inherit; background: var(--accent-light); outline: none; }
+
+  .add-form { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; gap: 8px; }
+  .add-form input { flex: 1; border: 1px solid var(--border); background: var(--bg); border-radius: 8px; padding: 8px 12px; font-family: inherit; font-size: 14px; outline: none; }
+  .add-form input:focus { border-color: var(--accent); background: #fff; }
+  .add-form select { border: 1px solid var(--border); background: var(--bg); border-radius: 8px; padding: 8px 10px; font-family: inherit; font-size: 13px; outline: none; }
+  .add-form .btn-add { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 8px 16px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+
+  .search-wrap { padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  .search-wrap input { width: 100%; border: 1px solid var(--border); background: var(--bg); border-radius: 8px; padding: 8px 12px; font-family: inherit; font-size: 13px; outline: none; }
+
+  .item-list { min-height: 100px; padding: 8px; }
+  .item-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; font-size: 14px; transition: background .1s; }
+  .item-row:hover { background: var(--bg); }
+  .item-row.done { opacity: .45; }
+  .item-row.done .item-name { text-decoration: line-through; }
+  .item-row input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+  .item-name { flex: 1; }
+  .cat-badge { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 100px; white-space: nowrap; }
+  .item-row .del-btn { opacity: 0; }
+  .item-row:hover .del-btn { opacity: 1; }
+
+  .stats-bar { padding: 10px 20px; border-top: 1px solid var(--border); display: flex; gap: 16px; font-size: 12px; color: var(--muted); }
+  .stats-bar b { color: var(--text); }
+
+  .empty-state { padding: 48px 20px; text-align: center; color: var(--muted); }
+  .empty-state .icon { font-size: 38px; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; line-height: 1.7; }
+
+  .note { max-width: 900px; margin: 14px auto 0; font-size: 12px; color: var(--muted); text-align: center; }
+
+  @media (max-width: 640px) {
+    .main { grid-template-columns: 1fr; }
+    .sidebar { position: static; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📦 Mes Cartons</h1>
+  <span class="status" id="status">✓ Chargement…</span>
+</header>
+
+<div class="main">
+  <div class="sidebar">
+    <div class="sidebar-head">
+      <span class="sidebar-label">Cartons (<span id="box-count">0</span>)</span>
+      <button class="btn-new" onclick="addBox()">+ Nouveau</button>
+    </div>
+    <div class="box-list" id="box-list">
+      <div class="empty-state" style="padding:20px 16px;font-size:13px">Aucun carton encore</div>
+    </div>
+  </div>
+
+  <div class="content" id="content">
+    <div class="empty-state">
+      <div class="icon">📦</div>
+      <p>Crée un carton pour commencer<br>à répertorier tes affaires.</p>
+    </div>
+  </div>
+</div>
+
+<p class="note">💡 Données sauvegardées dans Google Sheets — partagées avec tous ceux qui ont ce fichier HTML.</p>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbw01XY2AZiCKZ_NgtO9lmNVcm_yu3iFvSHEQbFItnXojdrdRw0i4mW5-2yR2YrcwDM/exec';
+const CATS = ['Cuisine','Vêtements','Livres','Électronique','Salle de bain','Divers','Déco'];
+const CAT_COLORS = [
+  {bg:'#EBF2F7',fg:'#3D6B8E'},{bg:'#F2EDFB',fg:'#7B52AB'},{bg:'#FBF3EA',fg:'#C0762B'},
+  {bg:'#E8F6F1',fg:'#2E8B6B'},{bg:'#FCEAEB',fg:'#B0404A'},{bg:'#F3F2F0',fg:'#8A8178'},
+  {bg:'#EEF5E8',fg:'#5B7B3D'}
+];
+
+let boxes = [];
+let activeId = null;
+let saveTimer = null;
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// ── Status ──
+function setStatus(type, msg) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status' + (type ? ' ' + type : '');
+}
+
+// ── Load ──
+async function loadData() {
+  setStatus('saving', '⏳ Chargement…');
+  try {
+    const res = await fetch(API);
+    const text = await res.text();
+    boxes = text && text !== '[]' ? JSON.parse(text) : [];
+    if (boxes.length > 0 && !activeId) activeId = boxes[0].id;
+    setStatus('', '✓ Synchronisé');
+  } catch(e) {
+    setStatus('error', '❌ Erreur de connexion');
+  }
+  render();
+}
+
+// ── Save (debounced 800ms) via GET ──
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  setStatus('saving', '⏳ Sauvegarde…');
+  saveTimer = setTimeout(async () => {
+    try {
+      const data = encodeURIComponent(JSON.stringify(boxes));
+      await fetch(`${API}?action=save&data=${data}`, { method: 'GET', mode: 'no-cors' });
+      setStatus('', '✓ Synchronisé');
+    } catch(e) {
+      setStatus('error', '❌ Erreur de sauvegarde');
+    }
+  }, 800);
+}
+
+// ── Box actions ──
+function addBox() {
+  const num = boxes.length + 1;
+  const box = { id: uid(), name: `Carton ${num}`, items: [] };
+  boxes.push(box);
+  activeId = box.id;
+  scheduleSave();
+  render();
+  setTimeout(() => {
+    const t = document.getElementById('edit-title');
+    if (t) { t.focus(); t.select(); }
+  }, 50);
+}
+
+function deleteBox(id) {
+  if (!confirm('Supprimer ce carton et tout son contenu ?')) return;
+  boxes = boxes.filter(b => b.id !== id);
+  if (activeId === id) activeId = boxes[0]?.id || null;
+  scheduleSave();
+  render();
+}
+
+function renameBox(id, name) {
+  const box = boxes.find(b => b.id === id);
+  if (box && name.trim()) { box.name = name.trim(); scheduleSave(); renderSidebar(); }
+}
+
+// ── Item actions ──
+function addItem() {
+  const nameEl = document.getElementById('new-item-name');
+  const catEl  = document.getElementById('new-item-cat');
+  const name = nameEl.value.trim();
+  if (!name) return;
+  const box = boxes.find(b => b.id === activeId);
+  if (!box) return;
+  box.items.push({ id: uid(), name, cat: parseInt(catEl.value), done: false });
+  nameEl.value = '';
+  nameEl.focus();
+  scheduleSave();
+  renderContent();
+  renderSidebar();
+}
+
+function toggleItem(itemId) {
+  const box = boxes.find(b => b.id === activeId);
+  const item = box?.items.find(i => i.id === itemId);
+  if (item) { item.done = !item.done; scheduleSave(); renderContent(); }
+}
+
+function deleteItem(itemId) {
+  const box = boxes.find(b => b.id === activeId);
+  if (!box) return;
+  box.items = box.items.filter(i => i.id !== itemId);
+  scheduleSave();
+  renderContent();
+  renderSidebar();
+}
+
+// ── Render ──
+function render() { renderSidebar(); renderContent(); }
+
+function renderSidebar() {
+  const list = document.getElementById('box-list');
+  document.getElementById('box-count').textContent = boxes.length;
+  if (boxes.length === 0) {
+    list.innerHTML = '<div class="empty-state" style="padding:20px 16px;font-size:13px">Aucun carton encore</div>';
+    return;
+  }
+  list.innerHTML = boxes.map((box, i) => `
+    <div class="box-item ${box.id === activeId ? 'active' : ''}" onclick="selectBox('${box.id}')">
+      <span class="box-num">${i+1}</span>
+      <span class="box-name">${esc(box.name)}</span>
+      <span class="box-count">${box.items.length}</span>
+      <button class="del-btn" onclick="event.stopPropagation();deleteBox('${box.id}')" title="Supprimer">✕</button>
+    </div>
+  `).join('');
+}
+
+function selectBox(id) { activeId = id; render(); }
+
+function renderContent() {
+  const area = document.getElementById('content');
+  const box = boxes.find(b => b.id === activeId);
+  if (!box) {
+    area.innerHTML = `<div class="empty-state"><div class="icon">📦</div><p>Sélectionne un carton ou crée-en un nouveau.</p></div>`;
+    return;
+  }
+  const idx = boxes.indexOf(box);
+  const total = box.items.length;
+  const done  = box.items.filter(i => i.done).length;
+  const q     = document.getElementById('search-input')?.value.toLowerCase() || '';
+  const items = box.items.filter(i => i.name.toLowerCase().includes(q));
+
+  area.innerHTML = `
+    <div class="content-top">
+      <h2>
+        <input class="edit-title" id="edit-title" value="${esc(box.name)}"
+          onblur="renameBox('${box.id}', this.value)"
+          onkeydown="if(event.key==='Enter')this.blur()" />
+      </h2>
+      <span style="font-size:12px;color:var(--muted)">Carton ${idx+1}/${boxes.length}</span>
+    </div>
+    <div class="add-form">
+      <input id="new-item-name" type="text" placeholder="Ajouter un objet…" autocomplete="off"
+        onkeydown="if(event.key==='Enter')addItem()" />
+      <select id="new-item-cat">
+        ${CATS.map((c,i) => `<option value="${i}">${c}</option>`).join('')}
+      </select>
+      <button class="btn-add" onclick="addItem()">Ajouter</button>
+    </div>
+    <div class="search-wrap">
+      <input id="search-input" type="text" placeholder="🔍  Rechercher dans ce carton…"
+        value="${esc(q)}" oninput="renderContent()" />
+    </div>
+    <div class="item-list">
+      ${items.length === 0
+        ? `<div class="empty-state" style="padding:32px 20px">
+             <div class="icon" style="font-size:28px">🔍</div>
+             <p style="font-size:13px">${q ? 'Aucun résultat pour «&nbsp;'+esc(q)+'&nbsp;»' : 'Aucun objet encore.<br>Ajoute le premier ci-dessus !'}</p>
+           </div>`
+        : items.map(item => {
+            const c = CAT_COLORS[item.cat % 7];
+            return `
+              <div class="item-row ${item.done ? 'done' : ''}">
+                <input type="checkbox" ${item.done?'checked':''} onchange="toggleItem('${item.id}')" />
+                <span class="item-name">${esc(item.name)}</span>
+                <span class="cat-badge" style="background:${c.bg};color:${c.fg}">${CATS[item.cat]||''}</span>
+                <button class="del-btn" onclick="deleteItem('${item.id}')" title="Supprimer">✕</button>
+              </div>`;
+          }).join('')
+      }
+    </div>
+    <div class="stats-bar">
+      <span><b>${total}</b> objet${total!==1?'s':''}</span>
+      <span><b>${done}</b> emballé${done!==1?'s':''}</span>
+      ${total > 0 ? `<span><b>${Math.round(done/total*100)}%</b> fait</span>` : ''}
+    </div>
+  `;
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ──
+loadData();
+// Rafraîchir toutes les 30 secondes pour voir les modifs des autres
+setInterval(loadData, 30000);
+</script>
+</body>
+</html>
